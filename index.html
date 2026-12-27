@@ -121,16 +121,17 @@ canvas#view:fullscreen{max-height:none;width:100%;height:100%;object-fit:contain
   <div class="note" id="pace"></div>
  </div>
  <div class="card"><h2>3. Total duration (both finish together)</h2>
-  <div class="row"><label><input type="number" id="min" min="0" max="180" value="10"> minutes</label><label><input type="number" id="sec" min="0" max="59" value="0"> seconds</label>
-  <label>Pause at start/end <input type="number" id="hold" min="0" max="30" value="3"> s</label></div>
+  <div class="row"><label><input type="number" id="min" min="0" max="180" value="11"> minutes</label><label><input type="number" id="sec" min="0" max="59" value="0"> seconds</label>
+  <label>Pause at start <input type="number" id="holdStart" min="0" max="30" value="1"> s</label><label>Pause at end <input type="number" id="holdEnd" min="0" max="30" value="1"> s</label></div>
   <div class="row"><label>Start <select id="startMode"><option value="full">Text already on screen</option><option value="bottom" selected>Enters from bottom</option></select></label>
   <label>End <select id="endMode"><option value="stay">Last lines stay</option><option value="out" selected>Scrolls fully away</option></select></label></div></div>
  <div class="card"><h2>4. Logo and header</h2>
   <div class="row"><label>Logo <input type="file" id="logo" accept="image/*"></label><button id="noLogo">Remove</button></div>
-  <div class="row"><label>Position <select id="logoPos"><option value="center">Centre</option><option value="left">Left</option><option value="right">Right</option></select></label>
-  <label>Header height <input type="range" id="headH" min="50" max="360" value="110"></label><label>Logo size % <input type="range" id="logoSize" min="30" max="100" value="80"></label></div>
+  <div class="row"><label>Position <select id="logoPos"><option value="center">Centre</option><option value="left">Left</option><option value="right" selected>Right</option></select></label>
+  <label>Header height <input type="range" id="headH" min="50" max="360" value="60"></label><label>Logo size % <input type="range" id="logoSize" min="30" max="100" value="80"></label></div>
   <div class="row"><input id="title" placeholder="Header title (optional)" style="flex:1"><label>Size <input type="number" id="titleSize" value="56"></label></div></div>
  <div class="card"><h2>5. Look</h2>
+  <div class="row"><label><b>Screen</b> <select id="screen"><option value="landscape" selected>Landscape 16:9 (1920×1080)</option><option value="portrait">Portrait 9:16 (1080×1920)</option></select></label></div>
   <div class="row"><button id="localFonts">Load my computer fonts</button><label>or add a font file <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2"></label><span class="note" id="fontMsg"></span></div>
   <div class="row"><b>English</b><label>Spacing <input type="number" id="enGap" value="1.5" step="0.1" min="1" max="3"></label>
   
@@ -144,7 +145,7 @@ canvas#view:fullscreen{max-height:none;width:100%;height:100%;object-fit:contain
   <div class="row"><label>Divider line colour <input type="color" id="lineColor" value="#827847"></label><label>Line thickness <input type="number" id="lineW" value="4" min="0" max="30"></label></div>
   <div class="row"><label>Side margin <input type="range" id="margin" min="10" max="150" value="30"></label></div>
   <div class="row"><button id="reset">Reset to default settings</button></div>
-  <div class="row"><label>English area share <input type="range" id="split" min="30" max="70" value="48"></label></div></div>
+  <div class="row"><label>English area share <input type="range" id="split" min="30" max="70" value="45"></label></div></div>
  <div class="card"><h2>6. Download MP4</h2>
   <div class="row"><label>Size <select id="quality"><optgroup label="Full HD 1080p"><option value="1080,24,400000,4.4" selected>Full HD, smallest file</option><option value="1080,24,700000,5.5">Full HD, small file</option><option value="1080,30,2000000,0">Full HD, smoother and sharper</option><option value="1080,24,250000,2.2,av1">Full HD, half size (AV1, newer players)</option></optgroup>
 <optgroup label="HD 720p"><option value="720,30,1200000,0">720p, smoother and sharper</option><option value="720,24,600000,3.9">720p, standard</option><option value="720,24,300000,2.9">720p, small file</option><option value="720,24,150000,1.4,av1">720p, tiny (AV1, newer players)</option></optgroup></select></label><span class="note" id="est"></span></div>
@@ -2079,8 +2080,13 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=id=>document.getElementById(id);
-const FIELDS=['min','sec','hold','startMode','endMode','logoPos','headH','logoSize','title','titleSize','enSize','enGap','enFont','enAlign','enColor','enBg','urSize','urGap','urAlign','urColor','urBg','headBg','titleColor','accent','split','quality','urFont','lineColor','lineW','margin'];
+const FIELDS=['min','sec','holdStart','holdEnd','startMode','endMode','logoPos','headH','logoSize','title','titleSize','enSize','enGap','enFont','enAlign','enColor','enBg','urSize','urGap','urAlign','urColor','urBg','headBg','titleColor','accent','split','quality','screen','urFont','lineColor','lineW','margin'];
 const view=$('view'),vctx=view.getContext('2d');
+let SW=1920,SH=1080; // screen size in pixels
+function setScreen(){
+  const tall=$('screen').value==='portrait';SW=tall?1080:1920;SH=tall?1920:1080;
+  if(view.width!==SW){view.width=SW;view.height=SH;view.style.aspectRatio=SW+'/'+SH}
+}
 let logo=null,logoData='',layout=null,playing=false,pos=0,last=0,busy=false,cancelled=false;
 const num=(id,lo,hi)=>Math.min(hi,Math.max(lo,parseFloat($(id).value)||lo));
 const duration=()=>Math.max(5,num('min',0,180)*60+num('sec',0,59));
@@ -2166,7 +2172,7 @@ function visualOrder(words,rtl){
 function block(lang,areaH){
   const M=num('margin',10,150),boxRtl=lang==='ur',size=num(lang+'Size',20,160),gap=num(lang+'Gap',1,3.5),boxFont=$(lang+'Font').value;
   const family=f=>`"${f||boxFont}", UrduFont, ${boxRtl?'serif':'Arial, sans-serif'}`;
-  const lines=[];let y=0;const m=document.createElement('canvas').getContext('2d'),W=1920-2*M;
+  const lines=[];let y=0;const m=document.createElement('canvas').getContext('2d'),W=SW-2*M;
   const measure=(t,font,r)=>{m.font=font;m.direction=r?'rtl':'ltr';return m.measureText(t).width};
   for(const P of readDoc($(lang))){
     if(!P.words.length){y+=Math.round(size*gap*.5);continue}
@@ -2189,7 +2195,7 @@ function block(lang,areaH){
       let align=P.al||(P.head?'center':$(lang+'Align').value);
       // a line in the other script follows its own natural side
       if(!P.al&&!P.head&&rtl!==boxRtl&&align===(boxRtl?'right':'left'))align=rtl?'right':'left';
-      let x=align==='center'?960-total/2:align==='right'?1920-M-total:M;
+      let x=align==='center'?SW/2-total/2:align==='right'?SW-M-total:M;
       for(const r of runs){r.x=x;x+=r.width+space}
       lines.push({runs,space,y,h,s,head:P.head,cache:null});y+=h;row=[];used=0;
     };
@@ -2203,15 +2209,16 @@ function block(lang,areaH){
   return {lines,height:y,areaH,rtl:boxRtl,color:$(lang+'Color').value,bg:$(lang+'Bg').value,accent:$('accent').value};
 }
 function rebuild(){
+  setScreen();
   const has=l=>$(l).textContent.trim()!=='';
   const both=has('en')&&has('ur'),only=!both&&(has('en')?'en':has('ur')?'ur':'');
   const headH=only&&!logo&&!$('title').value.trim()?0:num('headH',50,360);
-  const enH=both?Math.round((1080-headH)*num('split',30,70)/100):only==='ur'?0:1080-headH;
-  layout={headH,both,en:block('en',enH),ur:block('ur',1080-headH-enH)};
+  const enH=both?Math.round((SH-headH)*num('split',30,70)/100):only==='ur'?0:SH-headH;
+  layout={headH,both,en:block('en',enH),ur:block('ur',SH-headH-enH)};
   const words=l=>readDoc($(l)).reduce((n,p)=>n+p.words.length,0);
   for(const l of ['en','ur']){const e=$(l).style;e.background=$(l+'Bg').value;e.color=$(l+'Color').value;e.caretColor=$(l+'Color').value;e.textAlign=$(l+'Align').value;e.fontSize=Math.round(num(l+'Size',20,160)*.34)+'px';e.lineHeight=num(l+'Gap',1,3.5);e.fontFamily=`"${$(l+'Font').value}", ${l==='ur'?'UrduFont, serif':'Arial'}`}
   $('enCount').textContent=words('en')+' words';$('urCount').textContent=words('ur')+' words';
-  const d=duration(),move=Math.max(1,d-2*num('hold',0,30));
+  const d=duration(),move=Math.max(1,d-num('holdStart',0,30)-num('holdEnd',0,30));
   $('pace').textContent=`Reading pace: English ${Math.round(words('en')*60/move)} words/min, Urdu ${Math.round(words('ur')*60/move)} words/min. About 100–160 is comfortable.`;
   const [,,rate,perMin]=$('quality').value.split(',').map(Number);
   $('est').textContent=perMin?`roughly ${Math.ceil(perMin*d/60)} MB (depends on the text)`:`up to about ${Math.ceil(rate*d/8/1e6)} MB`;
@@ -2219,7 +2226,7 @@ function rebuild(){
 }
 function lineImage(b,l){
   if(l.cache)return l.cache;
-  const c=document.createElement('canvas');c.width=1920;c.height=Math.ceil(l.h+l.s*1.6);
+  const c=document.createElement('canvas');c.width=SW;c.height=Math.ceil(l.h+l.s*1.6);
   const x=c.getContext('2d');x.textBaseline='alphabetic';x.textAlign='left';
   const base=c.height/2+l.s*.3; // one shared baseline for mixed fonts and sizes
   for(const r of l.runs){
@@ -2231,8 +2238,8 @@ function lineImage(b,l){
 }
 // progress p runs 0..1 for BOTH languages, so they always finish together
 function drawArea(ctx,b,top,p){
-  ctx.save();ctx.beginPath();ctx.rect(0,top,1920,b.areaH);ctx.clip();
-  ctx.fillStyle=b.bg;ctx.fillRect(0,top,1920,b.areaH);
+  ctx.save();ctx.beginPath();ctx.rect(0,top,SW,b.areaH);ctx.clip();
+  ctx.fillStyle=b.bg;ctx.fillRect(0,top,SW,b.areaH);
   const pad=20;
   const from=$('startMode').value==='bottom'?b.areaH:pad;
   const to=$('endMode').value==='out'?-b.height-pad:Math.min(from,b.areaH-b.height-pad);
@@ -2252,28 +2259,28 @@ function drawArea(ctx,b,top,p){
 }
 function draw(ctx,t){
   if(!layout)return;
-  const d=duration(),hold=Math.min(num('hold',0,30),d/3),p=Math.min(1,Math.max(0,(t-hold)/(d-2*hold)));
+  const d=duration(),first=Math.min(num('holdStart',0,30),d/3),lastHold=Math.min(num('holdEnd',0,30),d/3),p=Math.min(1,Math.max(0,(t-first)/(d-first-lastHold)));
   const H=layout.headH;
   if(layout.en.areaH)drawArea(ctx,layout.en,H,p);if(layout.ur.areaH)drawArea(ctx,layout.ur,H+layout.en.areaH,p);
-  ctx.fillStyle=$('headBg').value;ctx.fillRect(0,0,1920,H);
+  ctx.fillStyle=$('headBg').value;ctx.fillRect(0,0,SW,H);
   const title=$('title').value.trim(),where=$('logoPos').value;let lw=0,lh=0;
   if(logo){
-    const k=Math.min(H*num('logoSize',30,100)/100/logo.height,700/logo.width);lw=logo.width*k;lh=logo.height*k;
+    const k=Math.min(H*num('logoSize',30,100)/100/logo.height,Math.min(700,SW*.4)/logo.width);lw=logo.width*k;lh=logo.height*k;
   }
   const ts=Math.min(num('titleSize',20,120),H*.7);
   ctx.font=`700 ${ts}px UrduFont, Arial`;ctx.fillStyle=$('titleColor').value;ctx.textBaseline='middle';ctx.textAlign='center';
   ctx.direction=/[\u0600-\u06FF]/.test(title)?'rtl':'ltr';
   if(logo&&where==='center'&&title){
-    const tw=Math.min(ctx.measureText(title).width,1800-lw),x=(1920-lw-30-tw)/2;
+    const tw=Math.min(ctx.measureText(title).width,SW-120-lw),x=(SW-lw-30-tw)/2;
     ctx.drawImage(logo,x,(H-lh)/2,lw,lh);ctx.fillText(title,x+lw+30+tw/2,H/2,tw);
   }else{
-    if(logo)ctx.drawImage(logo,where==='left'?50:where==='right'?1870-lw:(1920-lw)/2,(H-lh)/2,lw,lh);
-    if(title)ctx.fillText(title,960,H/2,logo?1820-2*(lw+30):1800);
+    if(logo)ctx.drawImage(logo,where==='left'?50:where==='right'?SW-50-lw:(SW-lw)/2,(H-lh)/2,lw,lh);
+    if(title)ctx.fillText(title,SW/2,H/2,logo?Math.max(100,SW-100-2*(lw+30)):SW-120);
   }
   ctx.direction='ltr';
   const lw2=num('lineW',0,30);ctx.fillStyle=$('lineColor').value;
-  if(lw2&&layout.both)ctx.fillRect(0,H+layout.en.areaH-lw2/2,1920,lw2);
-  if(H){ctx.fillStyle='rgba(128,128,128,0.18)';ctx.fillRect(0,H-1,1920,2)}
+  if(lw2&&layout.both)ctx.fillRect(0,H+layout.en.areaH-lw2/2,SW,lw2);
+  if(H){ctx.fillStyle='rgba(128,128,128,0.18)';ctx.fillRect(0,H-1,SW,2)}
 }
 const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function ui(){ $('seek').value=pos/duration()*1000;$('clock').textContent=fmt(pos)+' / '+fmt(duration()) }
@@ -2296,7 +2303,7 @@ $('seek').oninput=()=>{pos=$('seek').value/1000*duration();draw(vctx,pos);ui()};
 
 let timer;
 function changed(){clearTimeout(timer);timer=setTimeout(()=>{pos=Math.min(pos,duration());rebuild();ui();persist()},250)}
-function state(){const s={v:8,logoData,enHtml:$('en').innerHTML,urHtml:$('ur').innerHTML};FIELDS.forEach(f=>s[f]=$(f).value);return s}
+function state(){const s={v:12,logoData,enHtml:$('en').innerHTML,urHtml:$('ur').innerHTML};FIELDS.forEach(f=>s[f]=$(f).value);return s}
 async function apply(s){
   if(!s||typeof s!=='object')return;
   for(const f of ['enFont','urFont'])if(s[f])addFont(String(s[f]));
@@ -2421,7 +2428,7 @@ function fillFontMenus(){
   refreshBar();
 }
 $('reset').onclick=()=>{
-  for(const f of FIELDS){const e=$(f);if(['min','sec','title'].includes(f))continue;
+  for(const f of FIELDS){const e=$(f);if(['title'].includes(f))continue;
     if(e.tagName==='SELECT')e.value=([...e.options].find(o=>o.defaultSelected)||e.options[0]).value;else e.value=e.defaultValue}
   // also remove sizes, fonts and alignment given to single words or lines
   for(const l of ['en','ur']){remember(l);const paras=readDoc($(l));
@@ -2487,7 +2494,9 @@ async function makeVideo(){
   let encoder;
   try{
     await document.fonts.ready;rebuild();
-    const parts=$('quality').value.split(','),[H,fps,bitrate]=parts.map(Number),W=H*16/9,av1=parts[4]==='av1';
+    const parts=$('quality').value.split(','),[short,fps,bitrate]=parts.map(Number),av1=parts[4]==='av1';
+    // the size number is the shorter side; the longer side follows the 16:9 shape
+    setScreen();const k=short/1080,W=SW*k,H=SH*k;
     let config;
     for(const codec of av1?['av01.0.08M.08']:['avc1.640028','avc1.4d0028','avc1.420028']){
       const c={codec,width:W,height:H,bitrate,framerate:fps,bitrateMode:'variable',latencyMode:'quality'};if(!av1)c.avc={format:'avc'};
@@ -2498,9 +2507,9 @@ async function makeVideo(){
     let failure=null;
     encoder=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>failure=e});
     encoder.configure(config);
-    const full=document.createElement('canvas');full.width=1920;full.height=1080;const fctx=full.getContext('2d',{alpha:false});
+    const full=document.createElement('canvas');full.width=SW;full.height=SH;const fctx=full.getContext('2d',{alpha:false});
     let target=full,tctx=fctx;
-    if(H!==1080){target=document.createElement('canvas');target.width=W;target.height=H;tctx=target.getContext('2d',{alpha:false});tctx.imageSmoothingQuality='high'}
+    if(k!==1){target=document.createElement('canvas');target.width=W;target.height=H;tctx=target.getContext('2d',{alpha:false});tctx.imageSmoothingQuality='high'}
     const total=Math.round(duration()*fps),began=performance.now();
     for(let i=0;i<total;i++){
       if(cancelled)throw new Error('Cancelled.');
@@ -2518,8 +2527,8 @@ async function makeVideo(){
     }
     await encoder.flush();if(failure)throw failure;muxer.finalize();
     const blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
-    download(blob,'scroll-video.mp4');$('bar').value=1;
-    $('status').textContent=`Done: scroll-video.mp4, ${(blob.size/1e6).toFixed(1)} MB. Check your Downloads folder.`;
+    download(blob,SH>SW?'scroll-video-portrait.mp4':'scroll-video.mp4');$('bar').value=1;
+    $('status').textContent=`Done: ${SH>SW?'scroll-video-portrait.mp4':'scroll-video.mp4'}, ${(blob.size/1e6).toFixed(1)} MB. Check your Downloads folder.`;
   }catch(e){$('status').textContent=e.message||String(e);$('bar').value=0}
   if(encoder&&encoder.state!=='closed')encoder.close();
   inputs.forEach(e=>e.disabled=false);$('en').contentEditable=$('ur').contentEditable=true;$('make').disabled=false;$('cancel').disabled=true;busy=false;
@@ -2535,6 +2544,10 @@ window.onbeforeunload=e=>{if(busy)e.preventDefault()};
     // older saved settings are dropped once, so the requested defaults apply; text and logo stay
     if(s&&!(s.v>=7))for(const f of FIELDS)if(!['min','sec','title'].includes(f))delete s[f];
     if(s&&!(s.v>=8)){delete s.startMode;delete s.endMode}
+    if(s&&!(s.v>=9))delete s.headH;
+    if(s&&!(s.v>=10)){delete s.headH;delete s.logoPos}
+    if(s&&!(s.v>=11)){delete s.headH;delete s.min;delete s.sec}
+    if(s&&!(s.v>=12)){delete s.headH;delete s.split}
     await apply(s)}catch(e){}
   fillFontMenus();remember('en');remember('ur');
   try{await Promise.all([...document.fonts].map(f=>f.load()))}catch(e){} // built-in fonts must be ready before measuring
